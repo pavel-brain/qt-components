@@ -6,6 +6,7 @@
 #include <QAbstractNativeEventFilter>
 #include <QApplication>
 #include <QObject>
+#include <QTimer>
 
 class QUsbNotifier
         : public QObject
@@ -21,13 +22,22 @@ signals:
 public:
     QUsbNotifier(QApplication& app) : QObject(), QAbstractNativeEventFilter()
     {
+#ifdef Q_OS_WINDOWS
         app.installNativeEventFilter(this);
+#endif
+
+#ifdef Q_OS_LINUX
+        Q_UNUSED(app);
+        connect(&m_linux_update_timer, &QTimer::timeout, this, &QUsbNotifier::changed);
+        m_linux_update_timer.start(1000);
+#endif
     }
 
     virtual bool nativeEventFilter(const QByteArray& eventType, void* message, long* result) final
     {
-        (void)result;
-        (void)eventType;
+        Q_UNUSED(result);
+        Q_UNUSED(eventType);
+        Q_UNUSED(message);
 #ifdef Q_OS_WINDOWS
         Message* msg = reinterpret_cast<Message*>(message);
         if (msg->message == wm_devicechange)
@@ -99,4 +109,8 @@ public:
 #endif
 
 #endif  // Q_OS_WINDOWS
+
+#ifdef Q_OS_LINUX
+    QTimer m_linux_update_timer;
+#endif // Q_OS_LINUX
 };
